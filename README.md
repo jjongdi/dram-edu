@@ -9,6 +9,7 @@
 | [1T1C 셀 동작](https://jjongdi.github.io/dram-edu/1t1c.html) | Read 1 · Read 0 · Write 1 · Write 0 · Refresh, tRCD · tRAS · tRP |
 | [Sense Amp 동작](https://jjongdi.github.io/dram-edu/sense-amp.html) | 정상 센싱 · 약한 셀 · SA 미스매치 · retention fail, 센싱 마진 분석 |
 | [Row Hammer 불량](https://jjongdi.github.io/dram-edu/row-hammer.html) | D1 · D0 불량 · double-sided · TRR 방어, bit flip 맵 |
+| [셀 누설 메커니즘](https://jjongdi.github.io/dram-edu/leakage.html) | GIDL · GIJL · 접합 · Subthreshold · 유전막, 밴드 다이어그램과 측정 판별 |
 
 각 페이지는 HTML 파일 하나로 되어 있어 내려받아 더블클릭만 해도 열립니다.
 
