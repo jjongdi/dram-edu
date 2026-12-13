@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRAM 동작 시뮬레이터</title>
-<meta name="description" content="DRAM 셀 동작 · 센스앰프 · Row Hammer · 셀 누설을 회로, 구조, 타이밍, 밴드로 따라가는 인터랙티브 시뮬레이터 모음.">
+<title>DRAM 동작 · 수율 시뮬레이터</title>
+<meta name="description" content="DRAM 셀 동작 · 센스앰프 · Row Hammer · 셀 누설, 그리고 웨이퍼 결함 검사를 회로, 구조, 타이밍, 밴드, 검출 신호로 따라가는 인터랙티브 시뮬레이터 모음.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@600;700;800&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
   --ink:#121831; --ink2:#434c6e; --ink3:#7982a3;
   --line:#dae0ed; --line-soft:rgba(18,24,49,.08);
   --e:#a06d00; --ok:#178f6f;
-  --wl:#a06d00; --bl:#2a66dc; --blb:#7650cf; --chg:#0f766e; --agg:#d2392f; --vic:#7650cf;
+  --wl:#a06d00; --bl:#2a66dc; --blb:#7650cf; --chg:#0f766e; --agg:#d2392f; --vic:#7650cf; --dot:#e03131;
   --shadow:0 1px 2px rgba(18,24,49,.06),0 10px 28px rgba(18,24,49,.07);
   --display:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
   --mono:"JetBrains Mono","Noto Sans KR",ui-monospace,monospace;
@@ -27,7 +27,7 @@
   --ink:#e9edf8; --ink2:#b0b9d6; --ink3:#7f8ab0;
   --line:#262f55; --line-soft:rgba(160,180,240,.10);
   --e:#ffc443; --ok:#4fd1a5;
-  --wl:#ffc443; --bl:#5a92ff; --blb:#a98bff; --chg:#2dd4bf; --agg:#ff6b5f; --vic:#a98bff;
+  --wl:#ffc443; --bl:#5a92ff; --blb:#a98bff; --chg:#2dd4bf; --agg:#ff6b5f; --vic:#a98bff; --dot:#ff5252;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.28);
   color-scheme:dark;
 }}
@@ -37,7 +37,7 @@
   --ink:#e9edf8; --ink2:#b0b9d6; --ink3:#7f8ab0;
   --line:#262f55; --line-soft:rgba(160,180,240,.10);
   --e:#ffc443; --ok:#4fd1a5;
-  --wl:#ffc443; --bl:#5a92ff; --blb:#a98bff; --chg:#2dd4bf; --agg:#ff6b5f; --vic:#a98bff;
+  --wl:#ffc443; --bl:#5a92ff; --blb:#a98bff; --chg:#2dd4bf; --agg:#ff6b5f; --vic:#a98bff; --dot:#ff5252;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.28);
   color-scheme:dark;
 }
@@ -71,6 +71,12 @@ h1 em{font-style:normal;font-family:var(--mono);font-size:.58em;font-weight:500;
 .md[aria-pressed="true"]{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:0 1px 3px rgba(18,24,49,.12)}
 
 .lede{margin:20px 0 0;font-size:14px;color:var(--ink2);max-width:72ch}
+.sec{display:flex;align-items:center;gap:10px;margin:30px 0 0;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--ink3)}
+.sec b{font-family:var(--display);font-size:15px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+.sec::after{content:"";flex:1;min-width:40px;height:1px;background:var(--line-soft)}
+.sec+.grid{margin-top:12px}
+.item.new{position:relative}
+.item .tag{position:absolute;top:16px;right:16px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:3px 8px;border-radius:999px;border:1px solid var(--dot);color:var(--dot)}
 
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
 .item{display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);
@@ -107,9 +113,9 @@ footer b{color:var(--ink2);font-weight:500}
       <circle cx="28" cy="16" r="2.6" fill="var(--chg)"/>
     </svg>
     <div>
-      <div class="eyebrow">SEMICONDUCTOR · MEMORY</div>
-      <h1>DRAM <em>동작</em> 시뮬레이터</h1>
-      <div class="sub">circuit · 6F² structure · timing — step by step</div>
+      <div class="eyebrow">SEMICONDUCTOR · MEMORY · YIELD</div>
+      <h1>DRAM <em>동작 · 수율</em> 시뮬레이터</h1>
+      <div class="sub">circuit · 6F² structure · timing · inspection — step by step</div>
     </div>
   </div>
   <div class="modes" id="modes" role="group" aria-label="테마 전환">
@@ -118,8 +124,9 @@ footer b{color:var(--ink2);font-weight:500}
   </div>
 </header>
 
-<p class="lede">6F² DRAM 셀의 동작과 불량을 회로도 · 단면 구조 · 타이밍 · 밴드 다이어그램으로 동시에 따라가는 시뮬레이터 모음입니다. 각 페이지는 단계별 재생, 라이트/다크 전환, 실시간 계측을 갖추고 있습니다.</p>
+<p class="lede">6F² DRAM 셀의 동작과 불량을 회로도 · 단면 구조 · 타이밍 · 밴드 다이어그램으로 따라가고, 그 불량을 웨이퍼에서 어떻게 찾아내는지까지 이어 보는 시뮬레이터 모음입니다. 각 페이지는 단계별 재생, 라이트/다크 전환, 실시간 계측을 갖추고 있습니다.</p>
 
+<div class="sec"><b>셀 동작과 불량</b>CELL · DEVICE</div>
 <div class="grid">
 
   <a class="item" href="1t1c.html">
@@ -192,6 +199,30 @@ footer b{color:var(--ink2);font-weight:500}
       <li>D1 / D0 비대칭과 측정으로 판별하는 법</li>
     </ul>
     <div class="go"><span>5종 × D1 / D0</span><span>→</span></div>
+  </a>
+
+</div>
+
+<div class="sec"><b>공정 · 수율 분석</b>PROCESS · YIELD</div>
+<div class="grid">
+
+  <a class="item new" href="wafer-inspection.html">
+    <span class="tag">NEW</span>
+    <svg class="glyph" viewBox="0 0 56 56" aria-hidden="true">
+      <defs><clipPath id="wfc"><circle cx="28" cy="28" r="23"/></clipPath></defs>
+      <circle cx="28" cy="28" r="24" fill="var(--surface)"/>
+      <g clip-path="url(#wfc)"><rect x="0" y="12" width="56" height="7" fill="var(--bl)" opacity=".3"/><rect x="0" y="19" width="56" height="7" fill="var(--bl)" opacity=".3"/><rect x="0" y="26" width="34" height="7" fill="var(--bl)" opacity=".3"/><rect x="32" y="26" width="3" height="7" fill="var(--bl)"/></g>
+      <circle cx="28" cy="28" r="24" fill="none" stroke="var(--ink3)" stroke-width="2.2"/>
+      <circle cx="20" cy="38" r="4" fill="var(--dot)"/>
+    </svg>
+    <h2>Wafer <em>Defect Inspection</em></h2>
+    <p>같은 결함을 빛과 전자로 볼 때 무엇이 신호가 되고, 무엇을 놓치고, 얼마나 빨라지는지 비교.</p>
+    <ul>
+      <li>Optical BF / DF · Single e-Beam · Multi e-Beam</li>
+      <li>D2D 차분과 4σ 임계값, 실시간 검출 경보</li>
+      <li>해상도 ↔ 처리량 트레이드오프 · Voltage Contrast</li>
+    </ul>
+    <div class="go"><span>파티클 · 브릿지 · 전기적 Open</span><span>→</span></div>
   </a>
 
 </div>
