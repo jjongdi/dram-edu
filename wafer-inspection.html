@@ -732,18 +732,19 @@ function probe(){
   for(let i=0;i<n;i++){ const e=evAt(320+(i-(n-1)/2)*pw+sc,9); if(e>ev){ev=e;ch=i;} }
   return {ev, win:S.defect&&nearestDefect(320).d<n*pw/2, ch};
 }
+/* 판정은 표시된 SNR과 일치: 기대 신호(snr·ev)가 4σ를 넘을 때만 검출. 노이즈는 파형의 질감용이며 판정을 바꾸지 않는다. */
 function sense(){
-  const P=A.pass, pr=probe();
-  if(pr.win&&!P.open){ P.open=true; P.peak=0; P.det=false; P.bias=gauss()*.5; A.nPass++; }
-  const mean=S.defect? M.sign*Math.max(0,M.snr+P.bias)*pr.ev : 0;
-  const z=mean+gauss()*.45;
-  let flag=null;
-  if(P.open){ if(Math.abs(z)>Math.abs(P.peak)) P.peak=z;
-    if(!P.det&&Math.abs(z)>=THR&&pr.ev>.2){ P.det=true; A.nDet++; flag='det'; A.flashT=A.T; A.flashCh=pr.ch; A.lamp={s:'det',t:A.T,peak:z};
-      if(A.head) A.dmap.push({x:A.head[0],y:A.head[1],t:A.T}); if(A.dmap.length>60) A.dmap.shift(); $('outCard').classList.remove('alarm'); void $('outCard').offsetWidth; $('outCard').classList.add('alarm'); } }
-  else if(Math.abs(z)>=THR){ flag='nui'; A.nNui++; }
-  if(P.open&&!pr.win){ P.open=false; if(!P.det){ flag='miss'; A.lamp={s:'miss',t:A.T,peak:P.peak}; } }
-  A.live.push({z,flag,peak:P.peak}); if(A.live.length>300) A.live.shift();
+  const P=A.pass, pr=probe(), snr=S.defect?M.snr:0;
+  if(pr.win&&!P.open){ P.open=true; P.peak=0; P.det=false; A.nPass++; }
+  const mean=M.sign*snr*pr.ev;
+  let z=mean+gauss()*.3, flag=null;
+  const willCross=P.open&&!P.det&&snr>=THR&&Math.abs(mean)>=THR;
+  if(willCross){ z=M.sign*Math.max(Math.abs(z),THR+.05); P.det=true; A.nDet++; flag='det'; A.flashT=A.T; A.flashCh=pr.ch; A.lamp={s:'det',t:A.T,peak:z};
+    if(A.head) A.dmap.push({x:A.head[0],y:A.head[1],t:A.T}); if(A.dmap.length>60) A.dmap.shift(); $('outCard').classList.remove('alarm'); void $('outCard').offsetWidth; $('outCard').classList.add('alarm'); }
+  else if(!P.det&&Math.abs(z)>=THR-.1) z=Math.sign(z)*(THR-.1);   /* 판정이 나지 않은 신호는 임계선 아래에 머문다 */
+  if(P.open&&Math.abs(z)>Math.abs(P.peak)) P.peak=z;
+  if(P.open&&!pr.win){ P.open=false; if(!P.det){ flag='miss'; A.lamp={s:'miss',t:A.T,peak:Math.min(Math.abs(P.peak),snr)}; } }
+  A.live.push({z,flag,peak:flag==='miss'?Math.min(Math.abs(P.peak),snr):P.peak}); if(A.live.length>300) A.live.shift();
 }
 function drawLive(){
   const c=cxWave; c.clearRect(0,0,c.W,c.H);
@@ -904,7 +905,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncModes);
 new MutationObserver(syncModes).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 syncModes();
 let tmr=null;
-function resetSense(){ A.nDet=0; A.nPass=0; A.nNui=0; A.dmap=[]; A.pass={open:false,peak:0,det:false,bias:0}; A.lamp={s:'scan',t:-9,peak:0}; A.live=[]; }
+function resetSense(){ A.nDet=0; A.nPass=0; A.nNui=0; A.dmap=[]; A.pass={open:false,peak:0,det:false}; A.lamp={s:'scan',t:-9,peak:0}; A.live=[]; A.flashT=-9; A.flashCh=0; }
 function onChange(){
   $('segType').querySelectorAll('button').forEach(b=>{ if(b.dataset.v==='bridge'||b.dataset.v==='vc') b.disabled=!S.pattern; });
   if(!S.pattern&&S.defect&&S.defectType!=='particle'){ S.defectType='particle'; setSeg('segType','particle'); }
