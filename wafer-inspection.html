@@ -141,6 +141,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:13px}
 dt{color:var(--muted)} dd{margin:0;font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
 .hr{height:1px;background:var(--line)}
+.tiny{margin:-8px 0 0;font-size:11.5px;line-height:1.45;color:var(--faint)}
+.foot b{color:var(--muted);font-weight:600}
+.foot ul{margin:6px 0 0;padding-left:18px}.foot li{margin:2px 0}
 
 /* steps */
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -226,8 +229,8 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
           <button data-v="vc" aria-pressed="false">매립 · 전기적 Open</button>
         </div>
         <div class="field">
-          <div class="row"><label for="rgSize">결함 크기</label><span class="val" id="vSize">50 nm</span></div>
-          <input type="range" id="rgSize" min="10" max="100" step="5" value="50">
+          <div class="row"><label for="rgSize">결함 크기</label><span class="val" id="vSize">30 nm</span></div>
+          <input type="range" id="rgSize" min="5" max="100" step="5" value="30">
         </div>
       </div>
       <div class="group">
@@ -244,8 +247,10 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
         <dt>픽셀 크기</dt><dd id="dPix">—</dd>
         <dt>노이즈 σ</dt><dd id="dSig">—</dd>
         <dt>처리량</dt><dd id="dThr">—</dd>
-        <dt>300 mm 1장</dt><dd id="dFull">—</dd>
+        <dt>시간당 면적</dt><dd id="dArea">—</dd>
+        <dt id="dFullLbl">300 mm 1장</dt><dd id="dFull">—</dd>
       </dl>
+      <p class="tiny" id="dNote"></p>
     </aside>
 
     <div class="card stage">
@@ -284,7 +289,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
     <div class="head"><h2>해상도 ↔ 처리량</h2><span class="flowtxt">스캔 속도에 따라 점이 이동</span></div>
     <div class="to">
       <canvas id="cvTO" data-w="600" data-h="250"></canvas>
-      <div class="group"><div class="glabel">300 mm 1장 전수검사 시간 · 현재 속도</div><div class="bars" id="bars"></div><p class="note" id="sigNote"></p></div>
+      <div class="group"><div class="glabel">시간당 검사 면적 · 현재 속도 (log)</div><div class="bars" id="bars"></div><p class="note" id="sigNote"></p></div>
     </div>
   </section>
 
@@ -300,8 +305,8 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
       <tbody>
         <tr><th>광원 / 빔</th><td data-k="BF">광대역 플라즈마 광원, 대물렌즈 통한 수직 조명</td><td data-k="DF">DUV/UV 레이저 사입사 조명</td><td data-k="EB">Schottky FE 전자총, 저에너지 단일 빔</td><td data-k="MB">단일 전자총 → Multi-Aperture Array로 n×n 빔릿</td></tr>
         <tr><th>검출 신호</th><td data-k="BF">0차 정반사 + 저차 회절 간섭 (반사율·형상 대비)</td><td data-k="DF">고차 산란광만 (0차는 NA 밖, 회절은 Fourier filter 차단)</td><td data-k="EB">SE: 형상·표면 전위(VC) / BSE: 조성</td><td data-k="MB">빔릿별 SE → Wien filter 분리 → 검출기 어레이</td></tr>
-        <tr><th>분해능</th><td data-k="BF">픽셀 수십~수백 nm, 패턴 미해상 → D2D 차분</td><td data-k="DF">픽셀 수백 nm, Sub-pixel 산란 검출</td><td data-k="EB">픽셀 ~1–10 nm대, 형상 자체 해상</td><td data-k="MB">단일 빔과 동급 (빔릿 균일도 관리)</td></tr>
-        <tr><th>처리량</th><td data-k="BF">~수 WPH</td><td data-k="DF">~수십 WPH</td><td data-k="EB">~0.1–수 cm²/h → 핫스팟·샘플링</td><td data-k="MB">단일 대비 수~십수 배 (25빔 최대 ~15배 발표)</td></tr>
+        <tr><th>검출 감도</th><td data-k="BF">광학 해상한계보다 작은 ~20 nm급 결함까지 (Sub-resolution · D2D 차분)</td><td data-k="DF">패턴 ~30 nm급, 베어 웨이퍼 ~20 nm 이하 (산란)</td><td data-k="EB">수 nm급, 형상 자체 해상</td><td data-k="MB">단일 빔과 동급 (빔릿 균일도 관리)</td></tr>
+        <tr><th>처리량</th><td data-k="BF">~수 WPH (고감도 모드는 1 WPH 이하도)</td><td data-k="DF">~수십~100 WPH</td><td data-k="EB">고해상도 ~0.5 cm²/h ~ VC 모드 ~10 cm²/h (1,000 mm²/h급) → 핫스팟·샘플링</td><td data-k="MB">단일 대비 최대 ~6배(9빔) · ~15배(25빔) 발표</td></tr>
         <tr><th>한계</th><td data-k="BF">패턴 노이즈(색변화·막두께 변동)</td><td data-k="DF">저산란 패턴 결함, 미세 형상 변화</td><td data-k="EB">매우 느림, 차징·빔 손상</td><td data-k="MB">빔릿 크로스토크, 데이터량, 고가</td></tr>
         <tr><th>DRAM 적용</th><td data-k="BF">STI·BL·SNC 패턴 후 In-line 모니터</td><td data-k="DF">증착(CVD/ALD)·CMP 후 파티클 모니터</td><td data-k="EB">BLC/SNC·메탈 콘택 Open/Short VC</td><td data-k="MB">VC 커버리지 확대, 핫스팟 맵핑</td></tr>
       </tbody>
@@ -310,14 +315,20 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
     <div class="flow">일반적 흐름 <span>광학 BF/DF 전면 스캔</span>→<span>Nuisance 필터링</span>→<span>SEM Review</span>→<span>e-Beam VC · 단면 분석</span></div>
   </section>
 
-  <p class="foot">원리 비교용 정성 모델입니다. 픽셀 크기·처리량·SNR은 경향을 보여주기 위한 order-of-magnitude 값이며 실제 값은 장비 세대, 레시피, Care area에 따라 크게 달라집니다. 단면도는 개념도로 스케일을 따르지 않습니다.</p>
+  <div class="foot"><b>수치에 대하여</b> — 원리 비교용 교육 모델이며, 2020년대 장비의 공개 자료 수준에 맞춘 대략값입니다.
+    <ul>
+      <li><b>감도</b>: 제조사는 장비별 최소 검출 크기를 대부분 공개하지 않습니다. 광학 BF ~20 nm급, DF ~30 nm급(베어 웨이퍼 ~20 nm 이하)은 최신 라인의 현업 체감 기준을 반영한 근사이며, 레이어·막 구조·결함 재질에 따라 크게 달라집니다.</li>
+      <li><b>처리량</b>: 레시피, 픽셀 모드, care area, 얼라인·오버헤드에 따라 수 배~수십 배 차이가 납니다. e-Beam은 웨이퍼를 전수 검사하지 않으며, 전수 환산 시간은 광학과 규모를 비교하기 위한 참고값입니다.</li>
+      <li><b>참고한 공개 자료</b>: KLA 39xx(≤5 nm 로직·최신 메모리 대상 BBP 검사), ASML HMI eScan 430(VC 검사 최대 1,000 mm²/h), eScan 1000(9빔, 기존 대비 최대 600%↑), eScan 1100(25빔, 단일 대비 최대 15배).</li>
+      <li><b>그림</b>: 단면도는 개념도로 스케일을 따르지 않습니다. 픽셀 크기·노이즈·SNR은 경향을 보여주기 위한 값입니다.</li>
+    </ul></div>
 </main>
 
 <script>
 "use strict";
 /* ============================== STATE & MODEL ============================== */
 const S = {tech:'opt', optMode:'BF', fourier:true, detector:'SE', beamlets:25,
-           defect:true, defectType:'particle', defectSize:50, pattern:true, speed:5, playing:true};
+           defect:true, defectType:'particle', defectSize:30, pattern:true, speed:5, playing:true};
 const NAME = {BF:'Optical Bright Field', DF:'Optical Dark Field', EB:'Single e-Beam', MB:'Multi e-Beam'};
 const SHORT = {BF:'Optical BF', DF:'Optical DF', EB:'Single e-Beam', MB:'Multi e-Beam'};
 const WAFER_CM2=706.86, DIE_CM2=1, TIME_X=60, THR=4;
@@ -328,7 +339,10 @@ function gauss(){ let u=0; while(!u)u=Math.random(); return Math.sqrt(-2*Math.lo
 
 function model(key,o=S){
   const t=(o.speed-1)/9;
-  const P={BF:{p0:40,k:8,r0:4e9},DF:{p0:120,k:5,r0:2.5e9},EB:{p0:3,k:8,r0:2e8},MB:{p0:3,k:8,r0:1.2e8}}[key];
+  /* 2020년대 장비 공개 자료 기준으로 보정한 교육용 근사 (하단 주석 참고)
+     BF: 기본 속도에서 ~20 nm급 파티클 검출, 수 WPH / DF: 패턴 ~30 nm·베어 ~20 nm, 수십 WPH
+     e-Beam: 수 nm, 고해상도 ~0.5 cm²/h ~ VC급 대픽셀 ~10–20 cm²/h / Multi: 단일 대비 ~6배(9빔)·~13배(25빔) */
+  const P={BF:{p0:30,k:6,r0:9e9},DF:{p0:120,k:3.5,r0:5e9},EB:{p0:5,k:4,r0:6e8},MB:{p0:5,k:4,r0:3.6e8}}[key];
   const p=P.p0*Math.pow(P.k,t), rateMul=1+2*t, n=key==='MB'?o.beamlets:1, eff=key==='MB'?.68:.8;
   const rate=P.r0*rateMul*n, cm2h=rate*p*p*1e-14*3600*eff;
   const sShot={BF:.6,DF:.5,EB:.7,MB:.75}[key]*Math.sqrt(rateMul);
@@ -336,8 +350,8 @@ function model(key,o=S){
   const sX=key==='MB'?(o.beamlets>=25?.35:.25):0, sigma=Math.hypot(sShot,sPat,sX);
   let Sg=0, sign=1; const d=o.defectSize, ty=o.defectType;
   if(o.defect){
-    if(key==='BF'){ if(ty==='particle'){Sg=12*Math.min(1.5,(d/60)**2)*Math.min(1,d/p)**.5;sign=-1;} else if(ty==='bridge'){Sg=14*Math.min(1.5,(d/60)**1.5)*Math.min(1,d/p)**.5;} else {Sg=.35;sign=-1;} }
-    else if(key==='DF'){ Sg= ty==='particle'?17*Math.min(1.6,(d/50)**3)*Math.min(1,d/p)**.3 : ty==='bridge'?6*Math.min(1.5,(d/50)**2)*Math.min(1,d/p)**.3 : .25; }
+    if(key==='BF'){ if(ty==='particle'){Sg=Math.min(18,10*(d/20)**2)*Math.min(1,d/p)**.5;sign=-1;} else if(ty==='bridge'){Sg=Math.min(20,12*(d/20)**1.5)*Math.min(1,d/p)**.5;} else {Sg=.35;sign=-1;} }
+    else if(key==='DF'){ Sg= ty==='particle'?Math.min(25,6.5*(d/30)**3)*Math.min(1,d/p)**.3*(o.pattern?1:3.5) : ty==='bridge'?Math.min(15,2.6*(d/30)**2)*Math.min(1,d/p)**.3 : .25; }  /* 베어 웨이퍼: 패턴 산란 없이 고출력·저haze 조건 */
     else { const det=key==='MB'?'SE':o.detector, res=1.5*p;
       if(ty==='particle') Sg=(det==='SE'?9.6:6)*Math.min(1,d/res);
       else if(ty==='bridge') Sg=(det==='SE'?10.8:8.4)*Math.min(1,d/res);
@@ -667,7 +681,7 @@ function drawScan(){
   const sw={BF:M.p*2048,DF:M.p*2048,EB:M.p*1024,MB:M.p*1024*Math.sqrt(S.beamlets)/2}[key]/1000;
   document.getElementById('scanDl').innerHTML =
     `<dt>스캔 방식</dt><dd>${opt?'TDI · 연속 스테이지':(key==='MB'?S.beamlets+'빔 병렬 래스터':'단일 빔 래스터')}</dd>`+
-    `<dt>${opt?'웨이퍼 진행':'웨이퍼 커버리지'}</dt><dd>${opt?(A.fW*100).toFixed(0)+' %':'샘플링 (전수 불가)'}</dd>`+
+    `<dt>${opt?'웨이퍼 진행':'운용 방식'}</dt><dd>${opt?(A.fW*100).toFixed(0)+' %':'핫스팟 · care area 샘플링'}</dd>`+
     `<dt>스와스 폭</dt><dd>${fmtUm(sw)}</dd><dt>픽셀 속도</dt><dd>${fmtRate(M.rate)}</dd>`+
     `<dt>결함 맵</dt><dd style="color:var(--particle)">● ${A.dmap.length}개</dd>`;
 }
@@ -796,9 +810,9 @@ function drawTO(){
     txt(c,lab,x+(k==='DF'?8:-8),y+(below?16:-14),{a:k==='DF'?'left':'right',s:11.5,c:K.T[k],w:on?700:500});
   }
   // bars
-  const lo=Math.log10(60), hi_=Math.log10(3.15e7*3);
-  document.getElementById('bars').innerHTML=['BF','DF','EB','MB'].map(k=>{ const m=model(k), f=clamp((Math.log10(m.waferSec)-lo)/(hi_-lo),0.02,1);
-    return `<div class="bar${k===cur?' cur':''}"><span style="color:${k===cur?K.T[k]:''}">${k==='MB'?'Multi ('+S.beamlets+')':SHORT[k]}</span><div class="t"><i style="width:${(f*100).toFixed(1)}%;background:${K.T[k]};opacity:${k===cur?1:.5}"></i></div><span class="v">${fmtTime(m.waferSec)}</span></div>`; }).join('');
+  const lo=Math.log10(.1), hi_=Math.log10(1e5);
+  document.getElementById('bars').innerHTML=['BF','DF','EB','MB'].map(k=>{ const m=model(k), f=clamp((Math.log10(m.cm2h)-lo)/(hi_-lo),0.02,1), opt=k==='BF'||k==='DF';
+    return `<div class="bar${k===cur?' cur':''}"><span style="color:${k===cur?K.T[k]:''}">${k==='MB'?'Multi ('+S.beamlets+')':SHORT[k]}</span><div class="t"><i style="width:${(f*100).toFixed(1)}%;background:${K.T[k]};opacity:${k===cur?1:.5}"></i></div><span class="v">${opt?fmtWph(m.wph)+' WPH':fmtCm(m.cm2h)+' cm²/h'}</span></div>`; }).join('');
 }
 
 /* ============================== FORMAT ============================== */
@@ -868,14 +882,18 @@ function refresh(){
   $('dPix').textContent=fmtNm(m.p);
   $('dSig').textContent=m.sigma.toFixed(2);
   $('dThr').textContent=(key==='BF'||key==='DF')?fmtWph(m.wph)+' WPH':fmtCm(m.cm2h)+' cm²/h';
+  const opt=key==='BF'||key==='DF', mm2=m.cm2h*100;
+  $('dArea').textContent=(mm2>=1e4?Math.round(mm2/100).toLocaleString()+' cm²':Math.round(mm2).toLocaleString()+' mm²')+(opt?'':' · 다이 '+(m.cm2h/DIE_CM2<10?(m.cm2h/DIE_CM2).toFixed(1):Math.round(m.cm2h/DIE_CM2))+'개');
+  $('dFullLbl').textContent=opt?'300 mm 1장':'전수 환산 (참고)';
   $('dFull').textContent=fmtTime(m.waferSec);
+  $('dNote').textContent=opt?'처리량은 레시피·픽셀 모드·care area에 따라 수 배 달라집니다.':'e-Beam은 웨이퍼를 전수 검사하지 않습니다. 핫스팟·care area만 샘플링하므로 전수 환산은 규모 비교용 참고값입니다.';
   $('snrBig').textContent=S.defect?m.snr.toFixed(1):'—';
   $('snrFill').style.width=(S.defect?clamp(m.snr/10,0,1)*100:0)+'%';
   $('snrFill').style.background=m.detected?'var(--good)':'var(--accent)';
   const pl=$('pill'); if(!S.defect){pl.className='pill';pl.textContent='결함 없음';} else if(m.detected){pl.className='pill ok';pl.textContent='DETECTED';} else {pl.className='pill fail';pl.textContent='MISSED';}
   $('reason').innerHTML=reason(m,key);
   $('reason').innerHTML+=' <span class="sub">'+{BF:'광학 픽셀은 컨택 피치보다 커서 패턴이 뭉개집니다. 그래도 기준 다이와의 차분에서는 결함만 튀어나옵니다.',DF:'배경이 거의 검고, 결함 산란만 밝게 남습니다. 픽셀이 커질수록 한 픽셀이 넓은 면적을 대표합니다.',EB:'컨택 하나하나가 해상됩니다. SE는 엣지가 밝고, BSE는 W 플러그가 밝습니다.',MB:'이미지 품질은 단일 빔과 같지만 크로스토크만큼 노이즈가 조금 늘어납니다.'}[key]+'</span>';
-  $('sigNote').textContent='1 WPH 선(점선)보다 오른쪽이어야 웨이퍼 전수검사가 현실적입니다. e-Beam은 그 왼쪽이라 핫스팟·샘플링으로 운용합니다.';
+  $('sigNote').textContent='광학은 웨이퍼 전수검사(WPH)로, e-Beam은 시간당 면적으로 운용합니다. e-Beam은 고해상도 물리 결함 모드일수록 느리고, VC처럼 픽셀을 키운 모드일수록 빠릅니다.';
   document.querySelectorAll('#tbl [data-k]').forEach(el=>el.classList.toggle('hl',el.dataset.k===key));
   drawTO();
 }
