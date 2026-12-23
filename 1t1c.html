@@ -392,14 +392,14 @@ footer{margin-top:18px;font-size:11.5px;color:var(--ink3);display:flex;flex-wrap
         <div class="dvbox">
           <div class="k">ΔV<sub>BL</sub> = BL − VDD/2</div>
           <div class="val" id="mDV">+0 mV</div>
-          <div class="k" id="mQ">저장 전하 Q = 8.80 fC</div>
+          <div class="k" id="mQ" title="Q = Cs × (V_SN − V_PLATE)">저장 전하 Q = +4.40 fC</div>
         </div>
         <div class="params">
           <div><span>Cs / (Cs + C<sub>BL</sub>)</span>0.242</div>
           <div><span>이론 ΔV</span>±133 mV</div>
-          <div><span>V<sub>PLATE</sub></span>0.55 V</div>
-          <div><span>tREF</span>64 ms</div>
-          <div><span>tREFI</span>7.8 µs</div>
+          <div><span>V<sub>PLATE</sub> (Q의 기준)</span>0.55 V</div>
+          <div><span>tREF (DDR4 예)</span>64 ms</div>
+          <div><span>tREFI (DDR4 예)</span>7.8 µs</div>
         </div>
       </div>
     </div>
@@ -481,7 +481,7 @@ function buildRead(one){
     "Equalizer가 BL과 /BL을 둘 다 VBLEQ = VDD/2 = 0.55 V로 묶어 둔다. 셀은 데이터 '"+one+"'을 전하 형태로 들고 있다.",
     {flow:0},1500);
   add("ACT","EQ off","Equalizer를 끊어 BL을 floating 시킨다",
-    "ACT 커맨드가 들어오면 먼저 EQ를 열어 BL 쌍을 0.55 V인 채로 띄운다. 곧 실릴 수십 mV를 잃지 않기 위한 준비다.",
+    "ACT 커맨드가 들어오면 먼저 EQ를 꺼서(OFF) BL 쌍을 0.55 V인 채로 띄운다. 곧 실릴 수십 mV를 잃지 않기 위한 준비다.",
     {eq:0,flow:0},1300);
   add("ACT","WL 활성화","Word line을 VPP까지 올린다",
     "선택된 WL만 2.5 V로 부스팅한다. VDD + Vt 이상이어야 transistor가 전압 손실 없이 full level을 넘긴다.",
@@ -499,7 +499,7 @@ function buildRead(one){
     "WL이 아직 열려 있으므로 BL 레벨이 그대로 셀에 복원된다. 이 write-back 시간이 tRAS의 대부분을 차지한다.",
     {cell: one?VDD:0, flow: one?1:-1},1900);
   add("RD","Data out","Column select로 DQ에 내보낸다",
-    "RD 커맨드가 선택한 column의 CSL만 열려 BL 쌍이 LIO를 거쳐 DQ로 연결된다. sensing은 이미 끝났으므로 여기서는 전달만 한다.",
+    "RD 커맨드가 선택한 column의 CSL만 열려 BL 쌍이 LIO를 거쳐 DQ로 연결된다. sensing은 이미 끝났으므로 여기서는 전달만 한다. 보기 쉽게 Restore 다음에 놓았지만, 실제로는 tRCD만 지나면 셀 복원이 끝나기 전에도 RD를 받을 수 있다. 복원 완료를 기다려야 하는 것은 PRE(tRAS)다.",
     {cs:1,flow:0},1400);
   add("PRE","WL off · PRE","WL을 닫고 다시 precharge 한다",
     "WL을 VBB로 내려 셀을 고립시키고, equalizer를 켜 BL 쌍을 VDD/2로 되돌린다. 이 회복 구간이 tRP다.",
@@ -537,7 +537,7 @@ function buildWrite(one){
     +" 쓸 데이터가 기존 데이터와 같았다면 BL을 뒤집을 일이 없어 이 구간은 restore와 구분되지 않는다.",
     {cell:tgt, flow: one?1:-1},2000);
   add("PRE","WL off","PRE가 WL을 닫는다",
-    "WL을 VBB로 내려 Q = Cs × V = "+(one?"8.80":"0.00")+" fC 상태로 셀을 고립시킨다. 마지막 write 데이터부터 PRE까지 tWR을 지켜야 셀이 full level에 도달한 뒤에 닫힌다.",
+    "WL을 VBB로 내려 Q = Cs × (V_SN − V_PLATE) = "+(one?"+4.40":"−4.40")+" fC 상태로 셀을 고립시킨다. 마지막 write 데이터부터 PRE까지 tWR을 지켜야 셀이 full level에 도달한 뒤에 닫힌다.",
     {wl:VBB,flow:0},1500);
   add("PRE","Precharge","BL을 VDD/2로 되돌린다",
     "CSL과 sense amp를 끄고 equalizer를 켠다. 같은 row에 계속 쓰는 동안에는 여기까지 오지 않고 6~7단계만 반복한다. charge sharing은 write마다가 아니라 ACT당 한 번뿐이다.",
@@ -554,14 +554,14 @@ function buildRefresh(){
     "Junction leakage, GIDL, access transistor의 sub-threshold leakage로 storage node 전압이 1.1 V에서 서서히 떨어진다.",
     {cell:leak,flow:0},2400);
   add("REF","REF 커맨드","Auto-refresh가 들어온다",
-    "tREFI 7.8 µs마다 REF 커맨드가 오고, 내부 row counter가 복원할 word line을 하나씩 지정한다. 전체는 tREF 64 ms 안에 한 바퀴 돈다.",
+    "tREFI마다 REF 커맨드가 오고, 내부 row counter가 복원할 row를 정한다. REF 한 번에 여러 row를 복원하며, 여기서는 그중 WL 하나를 확대해 보여준다. 전체는 tREF 안에 한 바퀴 돈다(DDR4 7.8 µs · 64 ms, DDR5 3.9 µs · 32 ms).",
     {flow:0},1400);
   add("REF","EQ off","Equalizer를 끊는다","refresh도 내부적으로는 읽기와 똑같은 ACT 시퀀스를 따른다.",{eq:0,flow:0},1000);
-  add("REF","WL 활성화","해당 row의 WL을 연다","지정된 word line 하나가 VPP로 올라가고, 그 row에 달린 셀 전부가 동시에 복원 대상이 된다.",{wl:VPP,flow:0},1500);
+  add("REF","WL 활성화","해당 row의 WL을 연다","지정된 row의 word line이 VPP로 올라가고, 그 row에 달린 셀 전부가 동시에 복원 대상이 된다.",{wl:VPP,flow:0},1500);
   add("REF","Charge sharing","줄어든 전하만큼 ΔV도 작다",
     "남은 전하로는 ΔV가 +41 mV밖에 되지 않는다. retention이 나쁜 weak cell이나 VRT 셀은 여기서 sensing margin을 잃고 fail 한다.",
     {bl:shared,cell:shared,flow:-1},2400);
-  add("REF","Sense amp","Sense amp가 다시 세운다","작은 ΔV라도 방향만 맞으면 BLSA가 VDD / VSS로 확정한다. margin 싸움이 곧 retention 특성이다.",
+  add("REF","Sense amp","Sense amp가 다시 세운다","ΔV가 SA offset과 noise를 넘으면 BLSA가 VDD / VSS로 바르게 확정한다. 방향이 맞아도 크기가 모자라면 반대로 읽힐 수 있다. margin 싸움이 곧 retention 특성이다.",
     {sa:1,bl:VDD,blb:0,flow:0},1700);
   add("REF","Restore","Full VDD로 복원한다","증폭된 BL 레벨이 셀에 다시 채워진다. refresh의 본질은 읽고 그대로 되쓰는 것이다.",
     {cell:VDD,flow:1},1900);
@@ -877,7 +877,8 @@ function renderMeters(s){
   var e=$("mDV");
   e.textContent=(d>=0?"+":"−")+Math.abs(d).toFixed(0)+" mV";
   e.style.color = Math.abs(d)<1 ? C.ink3 : (d>0? C.bl : C.blb);
-  $("mQ").textContent="저장 전하 Q = "+(CS*s.cell).toFixed(2)+" fC";
+  var q=CS*(s.cell-VH);                       /* plate(VDD/2) 기준: D1 +4.40, D0 −4.40 fC */
+  $("mQ").textContent="저장 전하 Q = "+(Math.abs(q)<0.005?"":(q>0?"+":"−"))+Math.abs(q).toFixed(2)+" fC";
 }
 
 /* ---------------- timeline ---------------- */

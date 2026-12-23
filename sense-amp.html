@@ -117,6 +117,8 @@ h1 em{font-style:normal;font-family:var(--mono);font-size:.58em;font-weight:500;
 .prm .row{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--ink2)}
 .prm .row b{font-family:var(--mono);font-size:12.5px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 .prm .row s{text-decoration:none;color:var(--ink3);font-size:11px}
+.dir{display:flex;gap:2px;margin:6px 0 0 -9px}
+.dir .sp{font-family:inherit;white-space:nowrap}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;margin:8px 0 2px;border-radius:4px;
   background:var(--groove);border:1px solid var(--line);outline-offset:4px;cursor:pointer}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;
@@ -277,7 +279,8 @@ footer{margin-top:18px;font-size:11.5px;color:var(--ink3);display:flex;flex-wrap
     </div>
     <div class="prm">
       <div class="row"><span>SA offset <s>V<sub>t</sub> 미스매치</s></span><b id="vVos">25 mV</b></div>
-      <input type="range" id="rVos" min="0" max="140" step="5" value="25">
+      <input type="range" id="rVos" min="0" max="140" step="5" value="25" aria-label="SA offset 크기">
+      <div class="dir" id="dirGrp" role="group" aria-label="SA offset 방향"><button class="sp" data-v="1" aria-pressed="true">D1에 불리</button><button class="sp" data-v="-1" aria-pressed="false">D0에 불리</button></div>
     </div>
     <div class="prm">
       <div class="row"><span>셀 전하 손실 <s>retention</s></span><b id="vLoss">0 mV</b></div>
@@ -451,17 +454,17 @@ footer{margin-top:18px;font-size:11.5px;color:var(--ink3);display:flex;flex-wrap
 
     <aside class="card" style="margin:0">
       <h2>센싱 마진 분석</h2>
-      <p class="hint">ΔV가 offset 밴드(빨강) 안에 들어오면 래치는 데이터가 아니라 미스매치 방향으로 확정된다.</p>
+      <p class="hint">SA마다 offset의 방향은 정해져 있다. ΔV가 판정 임계보다 크면 1, 작으면 0으로 읽는다.</p>
       <svg id="mg" viewBox="0 0 360 150" role="img" aria-label="센싱 마진 다이어그램"></svg>
       <div class="dvbox" style="margin-top:6px">
         <div class="k">ΔV<sub>BL</sub> = C<sub>s</sub>/(C<sub>s</sub>+C<sub>BL</sub>) × (V<sub>cell</sub> − VDD/2)</div>
         <div class="val" id="mDV">+138 mV</div>
       </div>
-      <div class="verdict ok" id="verdict"><b id="vTitle">PASS</b><span id="vText">ΔV가 offset보다 크므로 데이터 방향으로 래치된다.</span></div>
+      <div class="verdict ok" id="verdict"><b id="vTitle">PASS</b><span id="vText">ΔV가 판정 임계보다 크므로 데이터 방향으로 래치된다.</span></div>
       <div class="params">
         <div><span>C<sub>s</sub> / (C<sub>s</sub>+C<sub>BL</sub>)</span><span id="pRatio">0.250</span></div>
         <div><span>V<sub>cell</sub> (손실 후)</span><span id="pVcell">1.100 V</span></div>
-        <div><span>|ΔV| − V<sub>os</sub></span><span id="pMg">113 mV</span></div>
+        <div><span>ΔV와 판정 임계의 차</span><span id="pMg">113 mV</span></div>
         <div><span>셀 데이터 → 읽힌 데이터</span><span id="pData">1 → 1</span></div>
       </div>
     </aside>
@@ -471,14 +474,14 @@ footer{margin-top:18px;font-size:11.5px;color:var(--ink3);display:flex;flex-wrap
 <div class="bottom">
   <figure class="card" style="margin:0">
     <h2>타이밍 다이어그램</h2>
-    <p class="hint" id="tlHint">밝은 구간이 지금까지 진행한 시퀀스다. 아래 확대창은 BL − /BL 차분을 offset 밴드와 함께 보여준다.</p>
+    <p class="hint" id="tlHint">밝은 구간이 지금까지 진행한 시퀀스다. 아래 확대창은 BL − /BL 차분을 판정 임계와 함께 보여준다.</p>
     <svg id="tl" viewBox="0 0 1000 412" role="img" aria-label="센스앰프 타이밍 다이어그램"></svg>
   </figure>
 </div>
 
 <footer>
   <span>VDD = 1.1 V, VBLP = 0.55 V, VPP = 2.5 V 기준</span>
-  <span>SA offset은 래치 트랜지스터 V<sub>t</sub> 미스매치·BL 커플링을 등가 입력 오프셋으로 묶어 표현</span>
+  <span>SA offset은 래치 트랜지스터 V<sub>t</sub> 미스매치·BL 커플링을 등가 입력 오프셋으로 묶고, 부호 있는 판정 임계로 표현</span>
   <span>시간 축 비율은 이해를 위한 것으로 실제 tRCD·tRAS와 다르다</span>
 </footer>
 
@@ -488,7 +491,7 @@ footer{margin-top:18px;font-size:11.5px;color:var(--ink3);display:flex;flex-wrap
 (function(){
 "use strict";
 var VDD=1.1, VH=0.55, VPP=2.5, VBB=-0.2;
-var P={cs:10,cbl:30,vos:25,loss:0,data:1};
+var P={cs:10,cbl:30,vos:25,dir:1,loss:0,data:1};   /* dir: +1 = D1에 불리, −1 = D0에 불리 */
 
 function clamp(v,a,b){return v<a?a:(v>b?b:v);}
 function lerp(a,b,t){return a+(b-a)*t;}
@@ -521,7 +524,10 @@ function vcol(v){
 function ratio(){ return P.cs/(P.cs+P.cbl); }
 function vcell(){ return P.data ? Math.max(VH+0.001, VDD-P.loss/1000) : Math.min(VH-0.001, P.loss/1000); }
 function dv(){ return ratio()*(vcell()-VH); }
-function marginMv(){ return Math.abs(dv())*1000 - P.vos; }
+function vth(){ return P.dir*P.vos; }                                   /* 판정 임계 (mV): ΔV > vth → 1 */
+function marginMv(){ var m=(dv()*1000-vth())*(P.data?1:-1); return Math.abs(m)<1e-6?0:m; }
+function favorable(){ return P.vos>0 && (P.dir>0)!==(P.data===1); }     /* 이 데이터에 유리한 방향의 offset */
+function sgn(v){ var r=Math.round(Math.abs(v)); return (r===0?"":(v>0?"+":"−"))+r+" mV"; }
 function isFail(){ return marginMv()<=0; }
 function sensed(){ return isFail() ? 1-P.data : P.data; }
 
@@ -542,7 +548,7 @@ function build(){
     "Equalizer 3개가 BL과 /BL을 서로 단락시키고 동시에 V<sub>BLP</sub> = 0.55 V로 고정한다. 두 라인을 정확히 같은 전위로 맞춰 두어야, 뒤에 실릴 수십 mV의 차분이 의미를 갖는다. 셀은 데이터 '"+P.data+"'을 전하로 들고 있다.",
     {}, [], 2000);
   add("ACT","EQ off","Equalizer를 끊어 BL을 floating 시킨다",
-    "ACT가 들어오면 먼저 EQ를 닫는다. 이 순간부터 BL은 C<sub>BL</sub> = "+P.cbl+" fF 라는 큰 커패시터로만 존재하며, 여기에 실리는 전하량이 곧 신호가 된다.",
+    "ACT가 들어오면 먼저 EQ를 꺼서(OFF) BL과 /BL 사이 연결과 V<sub>BLP</sub> 공급을 끊는다. 이 순간부터 BL은 C<sub>BL</sub> = "+P.cbl+" fF 라는 큰 커패시터로만 존재하며, 여기에 실리는 전하량이 곧 신호가 된다.",
     {eq:0}, [], 1700);
   add("ACT","WL 활성화","Word line을 VPP로 올린다",
     "선택된 WL만 2.5 V로 부스팅한다. VDD + V<sub>t</sub> 이상이어야 access transistor가 전압 손실 없이 full level을 통과시킨다.",
@@ -552,17 +558,19 @@ function build(){
     {bl:shared,sn:shared}, [{p:"pCell",d:P.data?1:-1}], 2600);
   add("ACT","마진 판정","ΔV와 SA offset을 비교한다",
     fail
-      ? "래치 트랜지스터의 V<sub>t</sub> 미스매치를 등가 입력 오프셋으로 보면 "+P.vos+" mV다. 지금 |ΔV| = "+Math.round(Math.abs(d)*1000)+" mV는 이보다 작다. <em>신호가 오프셋에 묻혀 래치는 데이터가 아니라 미스매치 방향으로 확정된다.</em>"
-      : "등가 입력 오프셋 "+P.vos+" mV 대비 |ΔV| = "+Math.round(Math.abs(d)*1000)+" mV, 마진은 "+Math.round(marginMv())+" mV다. 이 차이가 남아 있어야 래치가 데이터 방향으로 기울어진다. 증폭 직전의 이 한 순간이 sensing의 전부다.",
+      ? "래치 트랜지스터의 V<sub>t</sub> 미스매치를 등가 입력 오프셋으로 보면 이 SA의 판정 임계는 "+sgn(vth())+"다. ΔV = "+sgn(d*1000)+"는 "+(marginMv()===0?"임계와 같아 판정을 보장할 수 없다. 여기서는 fail로 본다.":"방향은 맞지만 임계를 넘지 못한다. <em>래치는 데이터가 아니라 미스매치 방향으로 확정된다.</em>")
+      : "이 SA의 판정 임계는 "+sgn(vth())+", ΔV는 "+sgn(d*1000)+"로 마진은 "+Math.round(marginMv())+" mV다. "+(favorable()?"offset이 지금 데이터에 유리한 방향이라 마진이 오히려 커졌다. 같은 SA가 반대 데이터를 읽을 때는 그만큼 줄어든다.":"이 차이가 남아 있어야 래치가 데이터 방향으로 기울어진다. 증폭 직전의 이 한 순간이 sensing의 전부다."),
     {}, [], 2400);
   var sn5 = win ? shared : shared*0.30;
   var sn6 = win ? shared + 0.72*(VDD-shared) : sn5*0.25;
   add("ACT","NMOS SA","SAN을 VSS로 내려 낮은 쪽을 끌어내린다",
-    "교차 결합된 NMOS 쌍이 먼저 동작한다. 전압이 낮은 라인 쪽 NMOS가 상대적으로 덜 켜지므로, 반대쪽이 먼저 GND로 빨려 내려가며 positive feedback이 걸린다. "
+    "교차 결합된 NMOS 쌍이 먼저 동작한다. 전압이 높은 라인이 반대편 NMOS의 게이트를 더 세게 구동하므로, 그 NMOS의 드레인에 연결된 낮은 라인이 먼저 GND로 방전되고 positive feedback이 걸린다. "
+      +(fail
+        ? "<em>그런데 지금은 V<sub>t</sub> 미스매치가 ΔV를 이겨, 내려가지 말아야 할 "+(win?"/BL":"BL")+"이 먼저 방전된다.</em> "
+        : "지금은 "+(win?"BL이 높아 /BL이":"/BL이 높아 BL이")+" 먼저 내려간다. ")
       +(win
-        ? "셀이 붙은 BL은 높은 쪽이라 SAP이 열릴 때까지 기다린다."
-        : "셀은 WL로 BL에 붙어 있어 같이 내려가지만, access transistor의 on 저항과 C<sub>s</sub> 때문에 BL보다 느리게 따라온다.")
-      +(fail?" <em>여기서 이미 잘못된 라인이 내려가고 있다.</em>":""),
+        ? "셀이 붙은 BL은 SAP이 열릴 때까지 기다린다."
+        : "셀은 WL로 BL에 붙어 있어 같이 내려가지만, access transistor의 on 저항과 C<sub>s</sub> 때문에 BL보다 느리게 따라온다."),
     {san:0,bl:win?shared:0,blb:win?0:VH,sn:sn5},
     win?[{p:"pSanR",d:1}]:[{p:"pSanL",d:1},{p:"pCell",d:1}], 2500);
   add("ACT","PMOS SA","SAP을 VDD로 올려 full swing 시킨다",
@@ -699,25 +707,16 @@ function drawMargin(){
   var svg=$("mg"); while(svg.firstChild) svg.removeChild(svg.firstChild);
   var cx=180, k=0.46, fail=isFail();
   var d=dv()*1000, vos=P.vos, X0=24, X1=336;
-  var TY=62, TH=18, TB=TY+TH, half=Math.max(vos*k,1.2);
+  var TY=62, TH=18, TB=TY+TH;
 
-  var defs=el("defs",{});
-  var gr=el("linearGradient",{id:"dzg",x1:"0",y1:"0",x2:"1",y2:"0"});
-  [[0,.02],[.24,.2],[.5,.26],[.76,.2],[1,.02]].forEach(function(s){
-    gr.appendChild(el("stop",{offset:(s[0]*100)+"%","stop-color":C.bad,"stop-opacity":s[1]}));
-  });
-  defs.appendChild(gr); svg.appendChild(defs);
-
+  var tx=cx+vth()*k;                        /* 판정 임계 위치 */
   svg.appendChild(el("rect",{x:X0,y:TY,width:X1-X0,height:TH,rx:TH/2,fill:C.good,"fill-opacity":.10}));
   svg.appendChild(el("rect",{x:X0,y:TY,width:X1-X0,height:TH,rx:TH/2,fill:"none",stroke:C.rule,"stroke-width":1}));
-  svg.appendChild(el("rect",{x:cx-half,y:TY,width:half*2,height:TH,fill:"url(#dzg)"}));
-  [cx-half,cx+half].forEach(function(x){
-    svg.appendChild(el("line",{x1:x,y1:TY-8,x2:x,y2:TB+8,stroke:C.bad,"stroke-opacity":.45,
-      "stroke-width":1,"stroke-dasharray":"3 3"}));
-  });
-  svg.appendChild(el("line",{x1:cx,y1:TY+3,x2:cx,y2:TB-3,stroke:C.bad,"stroke-opacity":.3,"stroke-width":1}));
-  txt(svg,cx,TY-16,"offset ±"+vos+" mV",C.bad,10.5,"middle");
-  txt(svg,cx,TY-30,"판정 불가 구간",C.ink3,10,"middle");
+  svg.appendChild(el("rect",{x:Math.min(cx,tx),y:TY,width:Math.abs(tx-cx),height:TH,fill:C.bad,"fill-opacity":.2}));
+  svg.appendChild(el("line",{x1:cx,y1:TY-4,x2:cx,y2:TB+4,stroke:C.ink3,"stroke-opacity":.6,"stroke-width":1}));
+  svg.appendChild(el("line",{x1:tx,y1:TY-10,x2:tx,y2:TB+8,stroke:C.bad,"stroke-width":1.4,"stroke-dasharray":"3 3"}));
+  txt(svg,tx,TY-16,"판정 임계 "+sgn(vth()),C.bad,10.5,"middle");
+  if(vos>0) txt(svg,tx,TY-30,P.dir>0?"빨간 구간의 1은 0으로 읽힌다":"빨간 구간의 0은 1로 읽힌다",C.ink3,10,"middle");
 
   var x=clamp(cx+d*k,X0+6,X1-6), mc=fail?C.bad:C.good;
   svg.appendChild(el("line",{x1:x,y1:TY-4,x2:x,y2:TB+4,stroke:mc,"stroke-width":2,"stroke-linecap":"round"}));
@@ -805,11 +804,12 @@ function drawTimeline(){
 
   var DY=320, span=Math.max(Math.abs(dv())*1000, P.vos, 40)*2.1;
   function dy(mv){return DY-(mv/span)*46;}
-  svg.appendChild(el("rect",{x:X0,y:dy(P.vos),width:W,height:Math.max(dy(-P.vos)-dy(P.vos),1.5),rx:3,
+  svg.appendChild(el("rect",{x:X0,y:Math.min(dy(vth()),DY),width:W,height:Math.abs(dy(vth())-DY),
     fill:C.bad,"fill-opacity":.11}));
+  svg.appendChild(el("line",{x1:X0,y1:dy(vth()),x2:X1,y2:dy(vth()),stroke:C.bad,"stroke-opacity":.6,"stroke-width":1,"stroke-dasharray":"4 3"}));
   svg.appendChild(el("line",{x1:X0,y1:DY,x2:X1,y2:DY,stroke:C.rule,"stroke-opacity":.6,"stroke-width":1}));
   txt(svg,X0-12,DY+4,"ΔV 확대",C.ink3,11,"end");
-  txt(svg,X0+6,dy(P.vos)-5,"offset ±"+P.vos+" mV",C.bad,9.5,"start");
+  txt(svg,X0+6,dy(vth())+(P.dir>0?-5:12),"판정 임계 "+sgn(vth()),C.bad,9.5,"start");
   var pd=[],r;
   for(r=0;r<series.t.length;r++){
     var diff=(series.bl[r]-series.blb[r])*1000;
@@ -819,8 +819,8 @@ function drawTimeline(){
 
   var hint=$("tlHint");
   if(hint) hint.textContent = fail
-    ? "밝은 구간이 지금까지 진행한 시퀀스다. 아래 ΔV 확대창에서 차분이 offset 밴드를 벗어나지 못하고 반대 방향으로 확정되는 것이 보인다."
-    : "밝은 구간이 지금까지 진행한 시퀀스다. 아래 ΔV 확대창은 BL − /BL 차분이 offset 밴드 밖에서 출발해 증폭되는 과정을 보여준다.";
+    ? "밝은 구간이 지금까지 진행한 시퀀스다. 아래 ΔV 확대창에서 차분이 판정 임계를 넘지 못하고 반대 방향으로 확정되는 것이 보인다."
+    : "밝은 구간이 지금까지 진행한 시퀀스다. 아래 ΔV 확대창은 BL − /BL 차분이 데이터 방향으로 증폭되는 과정을 보여준다.";
 
   var cur=el("line",{id:"cursor",x1:X0,y1:TOP-8,x2:X0,y2:BOT,stroke:C.ink2,"stroke-width":1.2,"stroke-opacity":.75});
   svg.appendChild(cur);
@@ -859,8 +859,10 @@ function renderStats(){
   v.className="verdict "+(fail?"ng":"ok");
   $("vTitle").textContent=fail?"SENSING FAIL":"PASS";
   $("vText").innerHTML=fail
-    ? "|ΔV| "+Math.round(Math.abs(d))+" mV ≤ offset "+P.vos+" mV. 래치가 미스매치 방향으로 확정되어 '"+sensed()+"'로 읽히고, restore도 그 값으로 덮어쓴다."
-    : "|ΔV| "+Math.round(Math.abs(d))+" mV > offset "+P.vos+" mV. "+Math.round(marginMv())+" mV의 마진으로 데이터 방향 래치가 성립한다.";
+    ? (marginMv()===0
+        ? "ΔV가 판정 임계 "+sgn(vth())+"와 같은 경계 상태라 판정을 보장할 수 없다. 여기서는 fail로 본다."
+        : "ΔV "+sgn(d)+"가 판정 임계 "+sgn(vth())+"를 넘지 못해 "+(sensed()?"'1'로":"'0'으로")+" 읽히고, restore도 그 값으로 덮어쓴다.")
+    : "ΔV "+sgn(d)+", 판정 임계 "+sgn(vth())+". "+Math.round(marginMv())+" mV의 마진으로 데이터 방향 래치가 성립한다."+(favorable()?" offset이 '"+P.data+"'에 유리한 방향이다. 반대 데이터도 확인해 보자.":"");
 }
 
 /* ---------- steps UI ---------- */
@@ -933,15 +935,15 @@ function togglePlay(){
 var PRESETS={
   normal:{label:"정상 센싱", cs:10,cbl:30,vos:25,loss:0},
   weak:{label:"약한 셀", cs:6,cbl:45,vos:30,loss:200},
-  mismatch:{label:"SA 미스매치 fail", cs:10,cbl:30,vos:110,loss:120},
-  ret:{label:"Retention fail", cs:8,cbl:44,vos:35,loss:440}
+  mismatch:{label:"SA 미스매치", cs:10,cbl:30,vos:110,loss:120},
+  ret:{label:"Retention 손실", cs:8,cbl:44,vos:35,loss:440}
 };
 var PORDER=["normal","weak","mismatch","ret"];
 var curPreset="normal";
 function applyPreset(k){
   var p=PRESETS[k]; if(!p) return;
   curPreset=k;
-  P.cs=p.cs; P.cbl=p.cbl; P.vos=p.vos; P.loss=p.loss;
+  P.cs=p.cs; P.cbl=p.cbl; P.vos=p.vos; P.dir=1; P.loss=p.loss;
   $("rCs").value=p.cs; $("rCbl").value=p.cbl; $("rVos").value=p.vos; $("rLoss").value=p.loss;
   syncLabels();
   Array.prototype.forEach.call(document.querySelectorAll("#ops .op[data-k]"),function(b){
@@ -956,7 +958,8 @@ function syncData(){
 }
 function syncLabels(){
   $("vCs").textContent=P.cs+" fF"; $("vCbl").textContent=P.cbl+" fF";
-  $("vVos").textContent=P.vos+" mV"; $("vLoss").textContent=P.loss+" mV";
+  $("vVos").textContent=P.vos+" mV";
+  Array.prototype.forEach.call(document.querySelectorAll("#dirGrp .sp"),function(b){ b.setAttribute("aria-pressed",(+b.dataset.v===P.dir)?"true":"false"); }); $("vLoss").textContent=P.loss+" mV";
 }
 function paramChanged(){
   Array.prototype.forEach.call(document.querySelectorAll("#ops .op[data-k]"),function(b){b.setAttribute("aria-pressed","false");});
@@ -1055,6 +1058,10 @@ var sbTick=0;
 
   [["rCs","cs"],["rCbl","cbl"],["rVos","vos"],["rLoss","loss"]].forEach(function(p){
     $(p[0]).addEventListener("input",function(e){ P[p[1]]=+e.target.value; paramChanged(); });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("#dirGrp .sp"),function(b){
+    b.addEventListener("click",function(){ P.dir=+b.dataset.v; paramChanged(); });
   });
 
   var mq=window.matchMedia("(prefers-color-scheme: dark)");
