@@ -257,7 +257,7 @@ footer b{color:var(--ink2);font-weight:500}
   <div class="pstats">
     <div>N<b id="pN">50,000회</b></div>
     <div>소요 시간<b id="pT">2.30 ms</b></div>
-    <div id="pHCk">이 셀의 HC<b id="pHC">31,900회</b></div>
+    <div id="pHCk">이 셀의 HC<b id="pHC">약 32,000회</b></div>
     <div>예상 판정<b id="pV">FAIL</b></div>
   </div>
 </div>
@@ -288,7 +288,7 @@ footer b{color:var(--ink2);font-weight:500}
   </figure>
   <figure class="card arrcard" style="margin:0">
       <h2>Bit flip 맵</h2>
-      <p class="hint">Aggressor 옆 row에서, 취약한 셀부터 뒤집힌다. 세로 막대로 이어진 두 셀이 같은 active다.</p>
+      <p class="hint">Aggressor 옆 row에서, 취약한 셀부터 뒤집힌다. 빨간 셀은 지금 읽으면 반대 값이 나오는 셀이다. 세로 막대로 이어진 두 셀이 같은 active다.</p>
       <svg id="arr" viewBox="0 0 300 206" role="img" aria-label="셀 어레이의 bit flip 분포"></svg>
       <div class="legend">
         <span><i style="background:var(--agg)"></i>Aggressor row</span>
@@ -342,8 +342,8 @@ footer b{color:var(--ink2);font-weight:500}
 </div>
 
 <footer>
-  <b>모델 가정.</b> 교육용 단순 모델이다. Hammer 1회당 SN 전압 변화를 상수로 두었고(D1 −14 µV, D0 +13 µV), double-sided는 그 2.5배로 잡았다. SA는 |ΔV<sub>BL</sub>|이 25 mV보다 작으면 반대 값으로 읽는다고 본다.
-  실제 HC<sub>first</sub>는 공정 세대, 온도, 데이터 패턴에 따라 수천 회에서 수만 회까지 달라진다. D0 쪽 전자 유출의 세부 경로는 문헌마다 설명이 조금씩 다르다.
+  <b>모델 가정.</b> 교육용 단순 모델이다. Hammer 1회당 SN 전압 변화를 상수로 두었고(D1 −14 µV, D0 +13 µV), double-sided는 그 2.5배로 잡았다. SA offset은 셀마다 불리한 방향으로 25 mV가 걸린다고 가정해, |ΔV<sub>BL</sub>|이 25 mV보다 작으면 반대 값으로 읽는다고 본다. HC는 100회 단위로 올림한 근삿값이다.
+  실제 HC<sub>first</sub>는 공정 세대, 온도, 데이터 패턴에 따라 수천 회에서 수만 회까지 달라진다. NWL은 D1, PWL은 D0를 깎는다는 구분은 이 6F² 구조의 대표 경로이며, D0 쪽 전자 유출의 세부 경로는 문헌마다 설명이 조금씩 다르다. Double-sided도 여기서는 D1만 다루지만, 실측에서는 양방향 flip이 모두 보고된다.
 </footer>
 </div>
 
@@ -404,9 +404,10 @@ function sig(key,s,p){
   function cyc(q2,w0from){
     var A=q2<1, q=A?q2:q2-1;
     if(sc.agg==="np"){
-      if(A){ o.w2=lerp(VBB,VPP,sm(q,0,.2)); o.w0=lerp(w0from,VBB,sm(q,0,.2)); o.inv=sm(q,.1,.4); o.trap=sm(q,.3,.95); }
-      else { o.w2=lerp(VPP,VBB,sm(q,0,.18)); o.w0=lerp(VBB,VPP,sm(q,.05,.25)); o.inv=1-sm(q,0,.25); o.trap=1-sm(q,.15,.8); o.mig=ramp(q,.15,.95); }
-      o.bl=lerp(VH,aggRail,sm(q,.3,.6)*(1-sm(q,.82,1)));
+      /* 같은 bank의 두 row: 열린 WL을 닫고(PRE) BL을 되돌린 뒤 tRP가 지나야 다음 WL을 연다 */
+      if(A){ o.w0=lerp(w0from,VBB,sm(q,0,.16)); o.w2=lerp(VBB,VPP,sm(q,.36,.52)); o.inv=sm(q,.44,.62); o.trap=sm(q,.56,.98); }
+      else { o.w2=lerp(VPP,VBB,sm(q,0,.16)); o.w0=lerp(VBB,VPP,sm(q,.36,.52)); o.inv=1-sm(q,0,.2); o.trap=1-sm(q,.3,.9); o.mig=ramp(q,.3,.98); }
+      o.bl=lerp(lerp(A&&w0from===VBB?VH:aggRail,VH,sm(q,.14,.32)),aggRail,sm(q,.6,.82));
     } else if(sc.agg==="n"){
       if(A){ o.w2=lerp(VBB,VPP,sm(q,0,.2)); o.inv=sm(q,.1,.4); o.trap=sm(q,.3,.95); o.bl=lerp(VH,aggRail,sm(q,.3,.7)); }
       else { o.w2=lerp(VPP,VBB,sm(q,0,.18)); o.inv=1-sm(q,0,.25); o.trap=1-sm(q,.15,.8); o.mig=ramp(q,.15,.95); o.bl=lerp(aggRail,VH,sm(q,.1,.45)); }
@@ -425,17 +426,19 @@ function sig(key,s,p){
     o.v=lerp(s.v0,s.v1,(c+(q2>1?sm(q2-1,.3,.9):0))/HAMK);
   }
   else if(s.kind==="read"||s.kind==="trr"){
-    if(sc.agg==="np") o.w0=lerp(VPP,VBB,sm(p,0,.08));
-    var on=sm(p,.05,.16)*(1-sm(p,.8,.9)), sh=sm(p,.17,.4), sa=sm(p,.45,.7), pc=sm(p,.91,1);
+    var np=sc.agg==="np"; if(np) o.w0=lerp(VPP,VBB,sm(p,0,.04));
+    var on=sm(p,np?.1:.05,.16)*(1-sm(p,.8,.9)), sh=sm(p,.17,.4), sa=sm(p,.45,.7), pc=sm(p,.91,1);
     var rail=s.sensed?VDD:0, vs=VH+s.dv;
     o.w1=lerp(VBB,VPP,on); o.vch=on;
-    o.bl=lerp(lerp(lerp(VH,vs,sh),rail,sa),VH,pc);
+    o.bl=lerp(lerp(lerp(np?lerp(aggRail,VH,sm(p,.03,.075)):VH,vs,sh),rail,sa),VH,pc);
     o.v=lerp(lerp(s.v0,vs,sh),rail,sa);
     o.sa=sa; o.reading=true; o.active=true;
     o.flow=(sa>0&&sa<1)?(rail>vs?1:-1):((sh>0&&sh<1)?(s.v0<VH?1:-1):0);
     o.verdict=p>=.62; if(o.verdict){ o.bit=s.bit1; o.sensed=s.sensed; }
   }
-  o.nEff=(o.verdict&&s.kind==="trr"&&s.pass)?0:(o.n-s.nRef);
+  var done=o.verdict&&s.kind==="trr";          /* TRR이 셀을 다시 쓴 뒤 */
+  o.nEff=done?0:(o.n-s.nRef);                   /* 마지막 refresh 이후 누적 */
+  o.nPrev=done?(o.n-s.nRef):s.nRef;             /* 그 refresh 직전 구간의 누적: 이때 뒤집힌 셀은 틀린 값으로 복원된다 */
   return o;
 }
 function health(v,data){ var m=data?(v-VTH1):(VTH0-v); return m>0.12?"var(--ok)":(m>0?"var(--e)":"var(--bad)"); }
@@ -459,8 +462,8 @@ var COPY={
   ds:{
     idle:["Victim 셀이 D1을 쥔 채 대기한다","Victim SN은 1.1 V다. 이번에는 Victim을 사이에 둔 WL2(NWL)와 WL0(PWL)를 번갈아 연다."],
     act:["WL2(NWL)가 열려 trap을 채운다","단독 hammer와 같다. WL2 아래 채널이 반전되고 계면 trap이 전자를 붙잡는다."],
-    pre:["WL2가 닫히는 동안 반대편 WL0(PWL)가 열린다","풀려난 전자가 PWL의 양전압에 이끌려 Victim SN 쪽으로 더 많이 모인다. 이 모델은 1회당 손실을 단독 hammer의 2.5배로 둔다."],
-    ham:["WL2와 WL0를 번갈아 N회씩 두드린다","단독일 때보다 훨씬 적은 횟수로 SN 전압이 무너진다."]
+    pre:["WL2를 닫고, tRP가 지난 뒤 반대편 WL0(PWL)를 연다","같은 bank에서는 두 WL을 동시에 열 수 없어 PRE와 tRP를 거친다. 그 뒤에도 trap은 전자를 계속 풀어내고, 이 전자가 열린 PWL의 양전압에 이끌려 Victim SN 쪽으로 더 많이 모인다. 이 모델은 1회당 손실을 단독 hammer의 2.5배로 둔다."],
+    ham:["WL2와 WL0를 번갈아 N회씩 두드린다","ACT WL2 → PRE → tRP → ACT WL0 → PRE → tRP를 반복한다. 단독일 때보다 훨씬 적은 횟수로 SN 전압이 무너진다."]
   },
   trr:{
     idle:["Victim 셀이 D1을 쥔 채 대기한다","Victim SN은 1.1 V다. DRAM 안에는 row별 ACT 횟수를 세거나 표본으로 뽑아 보는 회로가 있다."],
@@ -830,8 +833,9 @@ function renderArray(o,sc){
         var partner=((r+c)%2===0)?r+1:r-1, eff=0;
         ag.forEach(function(ar){ if(Math.abs(ar-r)!==1) return;
           var isN=(partner===ar), both=ag.length===2&&ag.indexOf(2*r-ar)>=0;
-          if(bit===1&&isN) eff+=K1*o.nEff*(both?DSX:1);
-          if(bit===0&&!isN) eff+=K0*o.nEff; });
+          var nn=Math.max(o.nEff,o.nPrev);      /* 한 번 뒤집혀 복원된 셀은 계속 뒤집힌 채로 남는다 */
+          if(bit===1&&isN) eff+=K1*nn*(both?DSX:1);
+          if(bit===0&&!isN) eff+=K0*nn; });
         flip=eff*wOf(r,c)>=MARGIN;
         if(r===TR&&c===TC) flip=(o.bit!==sc.data)||(!o.verdict&&flip);
       }
@@ -920,15 +924,15 @@ function renderStatic(){
   $("pN").textContent=fN(N)+"회"; $("pT").textContent=(N*TRC*nag*1000).toFixed(2)+" ms";
   $("nSub").textContent=nag===2?"aggressor 2개, 각각 N회":"aggressor 1개";
   var hc=Math.ceil(MARGIN/sc.k/100)*100;
-  $("pHCk").firstChild.nodeValue=state.key==="trr"?"구간당 HC":"이 셀의 HC";
-  $("pHC").textContent=fN(hc)+"회";
+  $("pHCk").firstChild.nodeValue=nag===2?"행당 HC · 두 행 합계 약 "+fN(hc*2)+" ACT":(state.key==="trr"?"구간당 HC":"이 셀의 HC");
+  $("pHC").textContent="약 "+fN(hc)+"회";
   $("pV").textContent=last.pass?"PASS":"FAIL"; $("pV").className=last.pass?"ok":"bad";
   $("mAk").textContent=sc.agg==="n"?"WL2 (NWL)":(sc.agg==="p"?"WL0 (PWL)":"WL2 / WL0");
   var dvh=sc.k*1e6, e=CS*1e-15*sc.k/QE;
   $("pK").textContent=(sc.data?"−":"+")+dvh.toFixed(0)+" µV"; $("pE").textContent=e.toFixed(2)+" e⁻";
 }
 function renderSteps(){
-  var sc=SCN[state.key], chips=$("chips"), s=state.plan[state.idx], cp=copyFor(state.key,s,state.idx), cmd=CMD[s.kind];
+  var sc=SCN[state.key], chips=$("chips"), s=state.plan[state.idx], cp=copyFor(state.key,s,state.idx), cmd=(state.key==="ds"&&s.kind==="pre")?["PRE → ACT","hot"]:CMD[s.kind];
   chips.innerHTML="";
   state.plan.forEach(function(st,i){
     var b=document.createElement("button"); b.className="chip"+(i<state.idx?" done":(i===state.idx?" now":""));

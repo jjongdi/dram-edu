@@ -114,6 +114,7 @@ canvas{display:block;width:100%;height:auto}
 .seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--fg);padding:7px 6px;cursor:pointer;font-weight:500}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.field input:disabled{opacity:.35;cursor:not-allowed}
 .seg button:disabled{opacity:.35;cursor:not-allowed}
 .seg.v{grid-auto-flow:row}
 .seg.v button+button{border-left:0;border-top:1px solid var(--line)}
@@ -320,6 +321,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
       <li><b>감도</b>: 제조사는 장비별 최소 검출 크기를 대부분 공개하지 않습니다. 광학 BF ~20 nm급, DF ~30 nm급(베어 웨이퍼 ~20 nm 이하)은 최신 라인의 현업 체감 기준을 반영한 근사이며, 레이어·막 구조·결함 재질에 따라 크게 달라집니다.</li>
       <li><b>처리량</b>: 레시피, 픽셀 모드, care area, 얼라인·오버헤드에 따라 수 배~수십 배 차이가 납니다. e-Beam은 웨이퍼를 전수 검사하지 않으며, 전수 환산 시간은 광학과 규모를 비교하기 위한 참고값입니다.</li>
       <li><b>참고한 공개 자료</b>: KLA 39xx(≤5 nm 로직·최신 메모리 대상 BBP 검사), ASML HMI eScan 430(VC 검사 최대 1,000 mm²/h), eScan 1000(9빔, 기존 대비 최대 600%↑), eScan 1100(25빔, 단일 대비 최대 15배).</li>
+      <li><b>검출 · 통과 횟수</b>: 화면 속 모의 스캔을 센 값이며 실제 검출 확률이 아닙니다. 표시 SNR이 4σ 이상이면 검출로 판정하고, 파형의 노이즈는 판정을 바꾸지 않습니다.</li>
       <li><b>그림</b>: 단면도는 개념도로 스케일을 따르지 않습니다. 픽셀 크기·노이즈·SNR은 경향을 보여주기 위한 값입니다.</li>
     </ul></div>
 </main>
@@ -734,7 +736,7 @@ function renderImages(){
     const yr=(IMG.row+.5)*IMG.p/480*c.H; c.save(); c.setLineDash([3,3]); c.strokeStyle='rgba(255,255,255,.45)'; c.beginPath(); c.moveTo(0,yr); c.lineTo(c.W,yr); c.stroke(); c.restore();
     if(c.W>200){ c.fillStyle='#fff'; c.fillRect(c.W-60,c.H-10,200/960*c.W,2); txt(c,'200 nm',c.W-60+100/960*c.W,c.H-18,{a:'center',s:9.5,c:'#fff',mono:true}); }
   }
-  if(S.defect&&IMG.f&&A.T-A.flashT<1.4){ for(const c of [cxImg,cxDiff]){ const x=(S.defectType==='vc'?480:520)/960*c.W, y=c.H/2, r=Math.max(9,(Math.max(S.defectSize,40)/2+Math.max(IMG.p*.6,6))/960*c.W);
+  if(S.defect&&IMG.f&&A.T-A.flashT<1.4){ for(const c of [cxImg,cxDiff]){ const x=(S.defectType==='vc'?480:520)/960*c.W, y=c.H/2, r=Math.max(9,(Math.max(S.defectType==='vc'?0:S.defectSize,40)/2+Math.max(IMG.p*.6,6))/960*c.W);
     c.strokeStyle='#ff3b3b'; c.lineWidth=2.2; c.strokeRect(x-r,y-r,2*r,2*r); } }
 }
 /* 실시간 D2D 차분 신호: 결함이 빔(스팟) 아래를 지날 때 펄스 → 임계값 비교 → 이벤트 */
@@ -746,9 +748,17 @@ function probe(){
   for(let i=0;i<n;i++){ const e=evAt(320+(i-(n-1)/2)*pw+sc,9); if(e>ev){ev=e;ch=i;} }
   return {ev, win:S.defect&&nearestDefect(320).d<n*pw/2, ch};
 }
+/* 화면 프레임보다 잘게 나눠 움직이며 구간 최대 신호를 찾는다: 주사율이 낮아도 신호 정점을 건너뛰지 않게 */
+const SUB=1/480;
+function advanceProbe(dt){
+  const vs=S.tech==='opt'?24+10*S.speed:14+5*S.speed, vp=.8+.35*S.speed, n=Math.max(1,Math.ceil(dt/SUB-1e-6)), h=dt/n;
+  let ev=0, ch=0, pr;
+  for(let i=0;i<n;i++){ A.stageX+=vs*h; A.ph+=vp*h; pr=probe(); if(pr.ev>ev){ ev=pr.ev; ch=pr.ch; } }
+  return {ev, ch, win:pr.win};
+}
 /* 판정은 표시된 SNR과 일치: 기대 신호(snr·ev)가 4σ를 넘을 때만 검출. 노이즈는 파형의 질감용이며 판정을 바꾸지 않는다. */
-function sense(){
-  const P=A.pass, pr=probe(), snr=S.defect?M.snr:0;
+function sense(pr){
+  const P=A.pass, snr=S.defect?M.snr:0;
   if(pr.win&&!P.open){ P.open=true; P.peak=0; P.det=false; A.nPass++; }
   const mean=M.sign*snr*pr.ev;
   let z=mean+gauss()*.3, flag=null;
@@ -785,7 +795,7 @@ function drawLamp(){
   if(l.s==='det'&&age<1.6){ st='det'; msg='결함 검출 · 차분 '+Math.abs(l.peak).toFixed(1)+'σ ≥ 4σ'; }
   else if(l.s==='miss'&&age<1.6){ st='miss'; msg='미검출 · 최대 '+Math.abs(l.peak).toFixed(1)+'σ < 4σ'; }
   el.dataset.s=st; if(tx.textContent!==msg) tx.textContent=msg;
-  const cnt=`검출 ${A.nDet} / 통과 ${A.nPass}`+(A.nPass?` · 검출률 ${Math.round(Math.min(A.nDet,A.nPass)/A.nPass*100)}%`:'');
+  const cnt=`검출 ${A.nDet} / 통과 ${A.nPass}`;
   if($('lampCnt').textContent!==cnt) $('lampCnt').textContent=cnt;
 }
 
@@ -836,7 +846,7 @@ const STEPS={
   EB:[['빔 형성','조리개','전자총에서 나온 빔을 콘덴서가 모으고, 조리개가 빔 전류와 분해능을 함께 정합니다.'],
       ['래스터','FOV 스캔','디플렉터가 FOV 안을 한 라인씩 쓸고, 그동안 스테이지는 천천히 이동합니다.'],
       ['전자 방출','SE · BSE','SE는 표면 수 nm에서 나와 형상과 표면 전위에, BSE는 깊은 곳에서 나와 조성(원자번호)에 민감합니다.'],
-      ['검출 · VC','차징','Open 플러그는 떠 있는 노드라 양전하가 쌓여 SE가 되돌아갑니다. 그래서 어둡게 보이고, 이게 Voltage Contrast입니다.']],
+      ['검출 · VC','차징','양의 충전 조건(positive mode)에서 Open 플러그는 떠 있는 노드라 양전하가 쌓여 SE가 되돌아갑니다. 그래서 접지된 정상 플러그보다 어둡게 보이고, 이게 Voltage Contrast입니다. 입사 에너지와 검출 조건에 따라 명암은 달라질 수 있습니다.']],
   MB:[['빔릿 분할','MAA','하나의 넓은 빔을 Multi-Aperture Array가 n×n 빔릿으로 쪼갭니다.'],
       ['병렬 래스터','동시 스캔','모든 빔릿이 공통 대물렌즈를 지나 각자의 서브필드를 같은 타이밍으로 스캔합니다.'],
       ['SE 분리','Wien filter','올라오는 2차전자만 옆으로 꺾어 1차 빔과 분리하고, 빔릿별 검출기 채널로 보냅니다.'],
@@ -860,7 +870,7 @@ function reason(m,key){
   if(m.detected){
     if(key==='DF'&&d<m.p) return `결함(${d} nm)이 픽셀(${fmtNm(m.p)})보다 작지만 <b>산란광</b>으로 잡힙니다.`;
     if(key==='BF'&&S.pattern) return '패턴은 해상되지 않지만 <b>D2D 차분</b>으로 결함만 임계값을 넘습니다.';
-    if(eb&&ty==='vc') return '<b>Voltage Contrast</b> — Open 플러그가 차징되어 어둡게 보입니다.';
+    if(eb&&ty==='vc') return '<b>Voltage Contrast</b> — Open 플러그가 양으로 차징되어 어둡게 보입니다.';
     return '속도를 올려 어디서 놓치기 시작하는지 확인해 보세요.';
   }
   if(ty==='vc'&&!eb) return '매립·전기적 결함은 표면 변화가 없어 <b>광학 신호가 없습니다</b>. e-Beam VC가 필요합니다.';
@@ -927,6 +937,8 @@ function resetSense(){ A.nDet=0; A.nPass=0; A.nNui=0; A.dmap=[]; A.pass={open:fa
 function onChange(){
   $('segType').querySelectorAll('button').forEach(b=>{ if(b.dataset.v==='bridge'||b.dataset.v==='vc') b.disabled=!S.pattern; });
   if(!S.pattern&&S.defect&&S.defectType!=='particle'){ S.defectType='particle'; setSeg('segType','particle'); }
+  const sized=S.defect&&S.defectType!=='vc'; $('rgSize').disabled=!sized;   /* 결함 크기가 신호 모델에 쓰일 때만 켠다 */
+  $('vSize').textContent=sized?S.defectSize+' nm':(S.defect?'VC는 크기 무관':'—');
   const opt=S.tech==='opt';
   $('segMode').classList.toggle('hide',!opt); $('segFourier').classList.toggle('hide',!(opt&&S.optMode==='DF'));
   $('segDet').classList.toggle('hide',S.tech!=='eb'); $('segBeam').classList.toggle('hide',S.tech!=='mb');
@@ -940,9 +952,9 @@ let last=performance.now();
 function frame(now){
   let dt=Math.min(.05,(now-last)/1000); last=now; if(!S.playing) dt=0; A.dt=dt||.016;
   if(S.playing){
-    A.T+=dt; A.stageX+=dt*(S.tech==='opt'?24+10*S.speed:14+5*S.speed); A.ph+=dt*(.8+.35*S.speed); A.fov+=dt*(10+5*S.speed);
+    A.T+=dt; const pr=advanceProbe(dt); A.fov+=dt*(10+5*S.speed);
     A.fW=(A.fW+dt*TIME_X/M.waferSec)%1;
-    sense();
+    sense(pr);
     if(now-A.lastNoise>140){ A.lastNoise=now; noiseImages(); renderImages(); }
   }
   drawXS(); drawScan(); drawLive(); drawLamp();
